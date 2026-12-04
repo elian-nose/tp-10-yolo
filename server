@@ -1,0 +1,65 @@
+const express = require("express");
+const mqtt = require("mqtt");
+const cors = require("cors");
+
+const app = express();
+const PORT = 5000;
+
+// Configuración
+app.use(cors());
+app.use(express.json());
+
+// Conexión con el broker MQTT
+const broker = mqtt.connect("mqtt://192.168.1.100:1883");
+
+broker.on("connect", () => {
+    console.log("Conectado al broker MQTT");
+});
+
+broker.on("error", (error) => {
+    console.error("Error MQTT:", error.message);
+});
+
+// Recibir comandos desde la página web
+app.post("/api/move", (req, res) => {
+    const comando = req.body.comando;
+
+    const comandosPermitidos = [
+        "adelante",
+        "atras",
+        "izquierda",
+        "derecha",
+        "detener"
+    ];
+
+    if (!comandosPermitidos.includes(comando)) {
+        return res.status(400).json({
+            error: "Comando no válido"
+        });
+    }
+
+    if (!broker.connected) {
+        return res.status(503).json({
+            error: "Broker MQTT desconectado"
+        });
+    }
+
+    broker.publish("yolo/movimiento", comando, (error) => {
+        if (error) {
+            return res.status(500).json({
+                error: "No se pudo enviar el comando"
+            });
+        }
+
+        res.json({
+            mensaje: "Comando enviado",
+            comando: comando
+        });
+    });
+});
+
+// Iniciar servidor
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Servidor iniciado en puerto ${PORT}`);
+});
+
